@@ -4,17 +4,14 @@ import dotenv from "dotenv";
 
 import { todoService } from "../services/todoService.js";
 import {
-  createTodoDeclaration,
-  updateTodoDeclaration,
-  getAllTodos,
-  deleteTodoDeclaration,
-  bulkDeleteTodosDeclaration,
-  bulkUpdateTodosDeclaration,
+  exportedDeclarations
 } from "../tools/tools.js";
 
 dotenv.config({path:'C:\\Users\\HP\\Documents\\ChatGPT\\todo-ai\\backend\\.env'});
 
 const router = Router();
+
+const todoTools = Object.values(exportedDeclarations);  
 
 const ai = new GoogleGenAI({
   apiKey: process.env.GEMINI_API_KEY,
@@ -26,13 +23,13 @@ router.get("/", (_request, response) => {
   response.status(200).json(todos);
 });
 
-router.post("/", (request, response) => {
+router.post("/", async (request, response) => {
   const { title, dueDate = null } = request.body;
   if (typeof title !== "string" || !title.trim()) {
     return response.status(400).json({ error: "A todo title is required." });
   }
 
-  const todo = todoService.createTodo(title, dueDate);
+  const todo = await todoService.createTodo(title, dueDate);
   response.status(201).json(todo);
 });
 
@@ -83,12 +80,7 @@ router.post("/api/chat", async (request, response) => {
       model: "models/gemini-3.6-flash",
       input: request.body.message,
       tools: [
-        createTodoDeclaration,
-        updateTodoDeclaration,
-        deleteTodoDeclaration,
-        bulkDeleteTodosDeclaration,
-        bulkUpdateTodosDeclaration,
-        getAllTodos,
+        ...todoTools
       ],
     });
 
@@ -99,7 +91,7 @@ router.post("/api/chat", async (request, response) => {
         return response.status(200).json({ reply: responses.output_text });
       }
 
-      let result = todoService.callCorrectFunction(fcStep);
+      let result = await todoService.callCorrectFunction(fcStep);
 
       console.log(fcStep);
 
@@ -119,12 +111,7 @@ router.post("/api/chat", async (request, response) => {
           },
         ],
         tools: [
-          createTodoDeclaration,
-          updateTodoDeclaration,
-          deleteTodoDeclaration,
-          bulkDeleteTodosDeclaration,
-          bulkUpdateTodosDeclaration,
-          getAllTodos,
+          ...todoTools
         ],
         previous_interaction_id: responses.id,
       });

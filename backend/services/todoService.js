@@ -1,4 +1,6 @@
 import db from "../db.js";
+import { vectorMaths } from "../utils/vectorMaths.js";
+import { embeddingsService } from "./embedingsService.js";
 
 const findTodo = db.prepare("SELECT * FROM todos WHERE id = ?");
 
@@ -6,10 +8,10 @@ function serialize(todo) {
   return { ...todo, completed: Boolean(todo.completed) };
 }
 
-function callCorrectFunction(fcStep) {
+async function callCorrectFunction(fcStep) {
   switch (fcStep.name) {
     case "create_todos": {
-      let result = createTodo(
+      let result = await createTodo(
         fcStep.arguments.title,
         fcStep.arguments.dueDate || null,
       );
@@ -18,7 +20,7 @@ function callCorrectFunction(fcStep) {
     }
 
     case "update_todos": {
-      const result = updateTodo(
+      const result = await updateTodo(
         fcStep.arguments.title,
         fcStep.arguments.completed,
         fcStep.arguments.dueDate,
@@ -29,7 +31,7 @@ function callCorrectFunction(fcStep) {
     }
 
     case "bulk_update_todos": {
-      const result = bulkUpdateTodos(fcStep.arguments.updates);
+      const result = await bulkUpdateTodos(fcStep.arguments.updates);
       console.log(`Function execution result: ${JSON.stringify(result)}`);
       return result;
     }
@@ -52,18 +54,28 @@ function callCorrectFunction(fcStep) {
       return result;
     }
 
+    case "search_todos_by_meaning": {
+      let result = await semanticSearchTodos(
+        fcStep.arguments.query,
+        fcStep.arguments.limit
+      );
+      console.log(`Function execution result: ${JSON.stringify(result)}`);
+      return result;
+    }
+
     default:
       throw new Error(`Unknown function: ${fcStep.name}`);
   }
 }
 
-function createTodo(title, dueDate) {
+async function createTodo(title, dueDate) {
   if (typeof title !== "string" || !title.trim()) {
     throw new Error("A todo title is required.");
   }
+  const embeddingVector = await embeddingsService.generateEmbedding(title);
   const result = db
-    .prepare("INSERT INTO todos (title, due_date) VALUES (?, ?)")
-    .run(title.trim(), dueDate || null);
+    .prepare("INSERT INTO todos (title, due_date,embedding) VALUES (?, ?, ?)")
+    .run(title.trim(), dueDate || null, JSON.stringify(embeddingVector));
 
   return serialize(findTodo.get(result.lastInsertRowid));
 }
@@ -75,7 +87,7 @@ function getAllTodos() {
     .map(serialize);
 }
 
-function updateTodo(title, completed, dueDate, id) {
+async function updateTodo(title, completed, dueDate, id) {
   const current = findTodo.get(id);
 
   if (!current) {
@@ -88,16 +100,24 @@ function updateTodo(title, completed, dueDate, id) {
     throw new Error("A todo title is required.");
   }
 
+  let embeddingJson = current.embedding;
+  if (nextTitle !== current.title || !current.embedding) {
+    const embeddingVector =
+      await embeddingsService.generateEmbedding(nextTitle);
+    embeddingJson = JSON.stringify(embeddingVector);
+  }
+
   db.prepare(
     `
     UPDATE todos
-    SET title = ?, completed = ?, due_date = ?
+    SET title = ?, completed = ?, due_date = ?, embedding = ?
     WHERE id = ?
   `,
   ).run(
     nextTitle,
     typeof completed === "boolean" ? Number(completed) : current.completed,
     dueDate === undefined ? current.due_date : dueDate || null,
+    embeddingJson,
     id,
   );
 
@@ -117,18 +137,41 @@ function bulkDeleteTodos(ids) {
   return { deleted: result.changes > 0 };
 }
 
-function bulkUpdateTodos(updates) {
+async function bulkUpdateTodos(updates) {
   const updatedTodos = [];
   for (const update of updates) {
-    const updatedTodo = updateTodo(
+    const updatedTodo = await updateTodo(
       update.title,
       update.completed,
       update.dueDate,
-      update.id
+      update.id,
     );
     updatedTodos.push(updatedTodo);
   }
   return updatedTodos;
+}
+
+async function semanticSearchTodos(queryText, limit = 3) {
+  let simillarity = [];
+  let queryTextVector = await embeddingsService.generateEmbedding(queryText);
+  let allTodos = getAllTodos();
+  for (const todo of allTodos) {
+    if (!todo.embedding) continue;
+    const todoVector = JSON.parse(todo.embedding);
+    const similarityScore = vectorMaths.cosineSimilarity(
+      queryTextVector,
+      todoVector,
+    );
+    simillarity.push({
+      id: todo.id,
+      title: todo.title,
+      completed: todo.completed,
+      similarity: similarityScore,
+    });
+  }
+
+  simillarity.sort((a, b) => b.similarity - a.similarity);
+  return simillarity.slice(0, limit);
 }
 
 export const todoService = {
@@ -139,4 +182,5 @@ export const todoService = {
   updateTodo,
   bulkDeleteTodos,
   bulkUpdateTodos,
+  semanticSearchTodos,
 };

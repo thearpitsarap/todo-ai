@@ -13,7 +13,7 @@ async function generateEmbedding(text) {
         contents: text,
     });
     console.log(`Embedding generation result: ${JSON.stringify(result)}`);
-    return result.embeddings.values;
+    return result.embeddings[0].values;
 }
 
 export const embeddingsService = {
