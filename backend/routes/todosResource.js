@@ -74,7 +74,7 @@ router.delete("/:id", (request, response) => {
   response.status(204).end();
 });
 
-router.post("/api/chat", async (request, response) => {
+router.post("/chat", async (request, response) => {
   try {
     let responses = await ai.interactions.create({
       model: "models/gemini-3.6-flash",
@@ -91,9 +91,9 @@ router.post("/api/chat", async (request, response) => {
         return response.status(200).json({ reply: responses.output_text });
       }
 
-      let result = await todoService.callCorrectFunction(fcStep);
-
       console.log(fcStep);
+
+      let result = await todoService.callCorrectFunction(fcStep);
 
       responses = await ai.interactions.create({
         model: "models/gemini-3.6-flash",
@@ -117,7 +117,7 @@ router.post("/api/chat", async (request, response) => {
       });
 
       const reply = responses.output_text;
-      console.log(JSON.stringify(reply));
+      console.log(JSON.stringify("This was comming undefined : " + reply));
     }
 
   } catch (error) {

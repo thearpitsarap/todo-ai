@@ -57,7 +57,6 @@ async function callCorrectFunction(fcStep) {
     case "search_todos_by_meaning": {
       let result = await semanticSearchTodos(
         fcStep.arguments.query,
-        fcStep.arguments.limit
       );
       console.log(`Function execution result: ${JSON.stringify(result)}`);
       return result;
@@ -151,8 +150,8 @@ async function bulkUpdateTodos(updates) {
   return updatedTodos;
 }
 
-async function semanticSearchTodos(queryText, limit = 3) {
-  let simillarity = [];
+async function semanticSearchTodos(queryText, threshold = 0.6) {
+  let similarity = [];
   let queryTextVector = await embeddingsService.generateEmbedding(queryText);
   let allTodos = getAllTodos();
   for (const todo of allTodos) {
@@ -162,16 +161,21 @@ async function semanticSearchTodos(queryText, limit = 3) {
       queryTextVector,
       todoVector,
     );
-    simillarity.push({
-      id: todo.id,
-      title: todo.title,
-      completed: todo.completed,
-      similarity: similarityScore,
-    });
+
+    if (similarityScore >= threshold) {
+      similarity.push({
+        id: todo.id,
+        title: todo.title,
+        completed: todo.completed,
+        dueDate: todo.due_date,
+        _score: similarityScore
+      });
+    }
   }
 
-  simillarity.sort((a, b) => b.similarity - a.similarity);
-  return simillarity.slice(0, limit);
+  similarity.sort((a, b) => b._score - a._score);
+
+  return similarity.slice(0, 3).map(({ _score, ...cleanTodo }) => cleanTodo);
 }
 
 export const todoService = {

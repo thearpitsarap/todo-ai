@@ -1,6 +1,6 @@
 import cors from 'cors'
 import express from 'express'
-import todosRouter from './routes/todos.js'
+import todosRouter from './routes/todosResource.js'
 
 const app = express()
 const port = 3001

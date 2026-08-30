@@ -13,7 +13,7 @@ export const fetchTodos = () => request()
 export const createTodo = (todo) => request('', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(todo) })
 export const updateTodo = (id, changes) => request(`/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(changes) })
 export const deleteTodo = (id) => request(`/${id}`, { method: 'DELETE' })
-export const sendChatMessage = (message) => request('/api/chat', {
+export const sendChatMessage = (message) => request('/chat', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({ message }),

@@ -12,7 +12,7 @@ async function generateEmbedding(text) {
         model: "gemini-embedding-001",
         contents: text,
     });
-    console.log(`Embedding generation result: ${JSON.stringify(result)}`);
+    // console.log(`Embedding generation result: ${JSON.stringify(result)}`);
     return result.embeddings[0].values;
 }
 
